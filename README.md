@@ -21,3 +21,5 @@ The workflow in `.github/workflows/deploy.yml` builds and deploys `dist/` whenev
 
 ## Privacy and limitations
 The uploaded photo is previewed locally and is never sent to TheCatAPI. The API is only used to retrieve random distractor photos. This is a visual recognition quiz, not biometric cat identification or an AI similarity model. The uploaded photo itself is included as the correct answer in each lineup.
+
+<!-- Trigger Pages deployment -->
