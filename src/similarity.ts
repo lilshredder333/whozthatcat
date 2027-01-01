@@ -116,7 +116,7 @@ export async function getSimilarCats(
   const payload = await response.json() as { query?: { pages?: Record<string, { pageid: number; imageinfo?: Array<{ thumburl?: string; url?: string; mime?: string }> }> } };
   const candidates: SimilarityImage[] = Object.values(payload.query?.pages ?? {})
     .map((page) => ({ id: String(page.pageid), url: page.imageinfo?.[0]?.thumburl ?? page.imageinfo?.[0]?.url ?? '' }))
-    .filter((cat) => cat.url && /\\.(jpe?g|png|webp)(\\?|$)/i.test(cat.url));
+    .filter((cat) => cat.url && /\.(jpe?g|png|webp)(\?|$)/i.test(cat.url));
 
   const reference = await descriptorFromUrl(referenceUrl);
   const analysed = await Promise.all(candidates.map(async (cat) => {
