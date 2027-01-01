@@ -8,22 +8,26 @@ const LUMA_BINS = 4;
 const BINS_PER_CELL = HUE_BINS + SAT_BINS + LUMA_BINS;
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
-  const response = await fetch(url, { mode: 'cors' });
-  if (!response.ok) throw new Error('Could not load a cat photo.');
-  const blob = await response.blob();
-  const objectUrl = URL.createObjectURL(blob);
-  try {
+  return new Promise((resolve, reject) => {
     const image = new Image();
-    image.src = objectUrl;
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error('Could not read a cat photo.'));
-    });
-    return image;
-  } finally {
-    // The image is decoded before the temporary URL is revoked.
-    URL.revokeObjectURL(objectUrl);
-  }
+    // Set CORS mode before src so canvas pixel access is permitted when the
+    // image host sends Access-Control-Allow-Origin.
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+    const timeout = window.setTimeout(() => {
+      image.src = '';
+      reject(new Error('Image loading timed out.'));
+    }, 12000);
+    image.onload = () => {
+      window.clearTimeout(timeout);
+      resolve(image);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error('Could not load a cat photo for visual matching.'));
+    };
+    image.src = url;
+  });
 }
 
 function describe(image: HTMLImageElement): Descriptor {
@@ -93,7 +97,7 @@ export async function getSimilarCats(
   count: number,
   round: number,
 ): Promise<SimilarityImage[]> {
-  const response = await fetch('https://api.thecatapi.com/v1/images/search?limit=30&size=med&mime_types=jpg,png');
+  const response = await fetch('https://api.thecatapi.com/v1/images/search?limit=60&size=med&mime_types=jpg,png');
   if (!response.ok) throw new Error('The cat gallery is taking a nap. Try again in a moment.');
   const candidates = (await response.json() as SimilarityImage[])
     .filter((cat) => cat.url && cat.id)
@@ -110,8 +114,8 @@ export async function getSimilarCats(
   const ranked = analysed.filter((item): item is { cat: SimilarityImage; score: number } => item !== null)
     .sort((a, b) => a.score - b.score);
 
-  if (ranked.length < count) {
-    throw new Error('Not enough photos could be analysed. Try another photo or refresh the game.');
+  if (ranked.length === 0) {
+    throw new Error('Your browser or the photo host is blocking image analysis. Try another network or a different photo.');
   }
 
   // Later rounds use progressively closer visual matches.
@@ -123,9 +127,14 @@ export async function getSimilarCats(
     [0, 0.34],
   ] as const;
   const [from, to] = bands[Math.min(round - 1, bands.length - 1)];
-  const start = Math.floor((ranked.length - count) * from);
+  const start = Math.floor((ranked.length - Math.min(count, ranked.length)) * from);
   const end = Math.max(start + count, Math.ceil(ranked.length * to));
   const pool = ranked.slice(start, end).map((item) => item.cat);
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+  const selected = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
+  if (selected.length < count) {
+    const remaining = ranked.map((item) => item.cat)
+      .filter((cat) => !selected.some((chosen) => chosen.id === cat.id));
+    selected.push(...remaining.slice(0, count - selected.length));
+  }
+  return selected;
 }
