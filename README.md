@@ -19,7 +19,9 @@ Production build: `npm run build` (output: `dist/`).
 ## Deploy
 The workflow in `.github/workflows/deploy.yml` builds and deploys `dist/` whenever `main` is updated. In **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions**.
 
-## Privacy and limitations
-The uploaded photo is previewed locally and is never sent to TheCatAPI. The API is only used to retrieve random distractor photos. This is a visual recognition quiz, not biometric cat identification or an AI similarity model. The uploaded photo itself is included as the correct answer in each lineup.
+## Similarity matching
+Each round downloads a pool of candidate cat photos from TheCatAPI and analyses them locally in the browser. A lightweight image descriptor compares colour distribution and coarse spatial patterns, then selects distractors with progressively closer visual matches over five rounds. No image is uploaded for analysis.
+
+This is a deliberately lightweight visual heuristic, not a trained AI model and not individual-cat recognition. It can match coat colours and broad patterns, but it cannot reliably identify facial identity, markings at fine detail, or the same cat across different poses and lighting. Some candidate images may fail browser-side analysis if their host blocks cross-origin access.
 
 <!-- Trigger Pages deployment -->
