@@ -97,11 +97,26 @@ export async function getSimilarCats(
   count: number,
   round: number,
 ): Promise<SimilarityImage[]> {
-  const response = await fetch('https://api.thecatapi.com/v1/images/search?limit=60&size=med&mime_types=jpg,png');
+  // Wikimedia Commons serves public image thumbnails with permissive CORS,
+  // so the browser can safely read pixels from a canvas for local matching.
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'search',
+    gsrsearch: 'filetype:bitmap domestic cat portrait',
+    gsrnamespace: '6',
+    gsrlimit: '60',
+    prop: 'imageinfo',
+    iiprop: 'url|mime',
+    iiurlwidth: '320',
+    format: 'json',
+    origin: '*',
+  });
+  const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
   if (!response.ok) throw new Error('The cat gallery is taking a nap. Try again in a moment.');
-  const candidates = (await response.json() as SimilarityImage[])
-    .filter((cat) => cat.url && cat.id)
-    .filter((cat, index, all) => all.findIndex((item) => item.id === cat.id) === index);
+  const payload = await response.json() as { query?: { pages?: Record<string, { pageid: number; imageinfo?: Array<{ thumburl?: string; url?: string; mime?: string }> }> } };
+  const candidates: SimilarityImage[] = Object.values(payload.query?.pages ?? {})
+    .map((page) => ({ id: String(page.pageid), url: page.imageinfo?.[0]?.thumburl ?? page.imageinfo?.[0]?.url ?? '' }))
+    .filter((cat) => cat.url && /\\.(jpe?g|png|webp)(\\?|$)/i.test(cat.url));
 
   const reference = await descriptorFromUrl(referenceUrl);
   const analysed = await Promise.all(candidates.map(async (cat) => {
